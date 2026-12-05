@@ -1,0 +1,23 @@
+# Build outputs
+out/
+build/
+.gradle/
+*.class
+
+# IDE & editor files
+.idea/
+*.iml
+.vscode/
+.run/
+
+# Logs & crash dumps
+*.log
+hs_err_pid*
+
+# Local native smoke test harness
+native-smoke/
+
+# OS & misc
+.DS_Store
+Thumbs.db
+.aider*

@@ -1,0 +1,6 @@
+{
+	"plugins":{
+		"dashcamCombatPlugin":"org.starficz.dashcam.DashcamCombatPlugin",
+	},
+	# All settings are in LunaLib's mod settings menu (data/config/LunaSettings.csv).
+}

@@ -1,0 +1,20 @@
+fieldID,fieldName,fieldType,defaultValue,secondaryValue,fieldDescription,minValue,maxValue,tab
+dashcam_cameraHeader,Camera,Header,Camera,,,,,
+dashcam_toggleKey,Cycle Mode Key,Keycode,41,,"Cycles the camera mode in combat: [Off] -> [Smoothed] -> [Locked].",,,
+dashcam_startMode,Starting Mode,Radio,Smoothed,"Off, Smoothed, Locked","Camera mode at the start of each battle.
+
+[Off] - Vanilla camera.
+[Smoothed] - The view rotates to follow your ship's heading, with a delay.
+[Locked] - The view rotates exactly with your ship. Your ship always points up.",,,
+dashcam_smoothTime,Smoothing Time,Double,0.6,,"Seconds the view takes to catch up to your ship's heading. Used by [Smoothed] mode and when switching modes or ships. 0 = instant.",0,3,
+dashcam_deadzone,Deadzone,Double,3,,"[Smoothed] mode: heading changes smaller than this many degrees do not rotate the view.",0,30,
+dashcam_rotateBackground,Rotate Background,Boolean,true,,"[On] - The background, stars and dust rotate with the view.
+[Off] - The background stays upright and only scrolls with camera movement.",,,
+dashcam_lockCursorToWorld,World Target Cursor,Boolean,true,,"Replaces the OS mouse cursor during active combat with a world-aligned target reticle so turning never drags your aim. Automatically restores the normal OS cursor whenever paused or a menu is open.",,,
+dashcam_lookAhead,Look-Ahead,Double,0.5,,"How far the camera leans towards your mouse, as a share of the mouse's distance from the screen centre. Vanilla leans 2 (200%), which swings the view a lot. Applies while the camera is on; Off mode keeps vanilla's.",0,2,
+dashcam_lookAheadSmoothing,Look-Ahead Smoothing,Double,0.05,,"Seconds the look-ahead takes to follow your mouse. 0 = instant.",0,1,
+,,,,,,,,
+dashcam_teleportHeader,Teleports,Header,Teleports,,,,,
+dashcam_cutRotation,Cut Rotation,Boolean,true,,"When a teleport turns your ship by 90 degrees or more, the view snaps to the new heading. Off: the view turns there with the normal smoothing.",,,
+dashcam_cutPosition,Cut Position,Boolean,true,,"When a teleport turns your ship by 90 degrees or more, the camera jumps to the new position. Off: it glides there. Smaller turns always glide.",,,
+dashcam_cutFreeze,Freeze Frame After Cut,Double,0.1,,"Seconds the battle freezes after a cut. 0 = no freeze frame.",0,1,

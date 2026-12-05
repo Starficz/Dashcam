@@ -1,0 +1,51 @@
+{
+    "id": "dashcam",
+    "name": "Dashcam",
+    "author": "Starficz",
+    "utility": "true",
+    "version": "1.0.0",
+    "description": "The true immersive camera experience.",
+    "gameVersion": "0.98.5a-RC9",
+    "jars": [
+        "jars/Dashcam.jar"
+    ],
+    "modPlugin": "org.starficz.dashcam.DashcamModPlugin",
+    "dependencies": [
+        {
+            "id": "lw_lazylib",
+            "name": "LazyLib",
+            "version": {
+                "major": "3",
+                "minor": "0",
+                "patch": "0"
+            }
+        },
+        {
+            "id": "MagicLib",
+            "name": "MagicLib",
+            "version": {
+                "major": "1",
+                "minor": "6",
+                "patch": "0"
+            }
+        },
+        {
+            "id": "lunalib",
+            "name": "LunaLib",
+            "version": {
+                "major": "2",
+                "minor": "1",
+                "patch": "0"
+            }
+        },
+        {
+            "id": "patchlib",
+            "name": "PatchLib",
+            "version": {
+                "major": "1",
+                "minor": "1",
+                "patch": "0"
+            }
+        }
+    ]
+}
