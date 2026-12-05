@@ -1,0 +1,12 @@
+{
+    "directDownloadURL": "https://github.com/Starficz/Dashcam/releases/latest/download/Dashcam.zip",
+    "changelogURL": "https://raw.githubusercontent.com/Starficz/Dashcam/main/CHANGELOG.md",
+    "masterVersionFile": "https://raw.githubusercontent.com/Starficz/Dashcam/main/dashcam.version",
+    "modName": "Dashcam",
+    "modVersion":
+        {
+            "major": "1",
+            "minor": "0",
+            "patch": "0"
+        }
+}
