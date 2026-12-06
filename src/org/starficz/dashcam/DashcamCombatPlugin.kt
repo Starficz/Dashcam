@@ -131,6 +131,9 @@ class DashcamCombatPlugin : BaseEveryFrameCombatPlugin() {
     private var systemAim: Vector2f? = null
     private var systemWasIdle = true
     private var viewWidth = 0f; private var viewHeight = 0f; private var viewMult = 1f
+    private var boundsWidth = 0f; private var boundsHeight = 0f
+    /** True while CombatEngine.render is executing (viewport widened to [boundsWidth] x [boundsHeight]). */
+    private var inWorldRender = false
     /** Between the end of CombatEngine.render and vanilla's next setViewport: other code's viewport orthos get rotated. */
     private var afterWorld = false
     /** The most recent glOrtho was already rotated by [afterOrtho]. */
@@ -469,16 +472,18 @@ class DashcamCombatPlugin : BaseEveryFrameCombatPlugin() {
         val viewport = engine.viewport
         // Axis-aligned box around the rotated screen, so isNearViewport and other culling keep the corners.
         val axis = rotation.degrees.getUnitVectorAtDegreeAngle()
-        val boundsWidth = viewWidth * abs(axis.x) + viewHeight * abs(axis.y)
-        val boundsHeight = viewWidth * abs(axis.y) + viewHeight * abs(axis.x)
+        boundsWidth = viewWidth * abs(axis.x) + viewHeight * abs(axis.y)
+        boundsHeight = viewWidth * abs(axis.y) + viewHeight * abs(axis.x)
         viewport.set(cameraCentre.x - boundsWidth / 2f, cameraCentre.y - boundsHeight / 2f, boundsWidth, boundsHeight)
         viewport.viewMult = viewMult
+        inWorldRender = true
 
         applyWorldTransform()
     }
 
     /** After CombatEngine.render: the unrotated screen rectangle centred on the corrected camera point. */
     fun afterWorldRender() {
+        inWorldRender = false
         frameBegun = false
         background.endFrame()
         if (!frameActive) return
@@ -490,6 +495,7 @@ class DashcamCombatPlugin : BaseEveryFrameCombatPlugin() {
 
     /** Before CombatEngine.setViewport, which vanilla calls at the start of each combat frame. */
     fun onVanillaViewportSet() {
+        inWorldRender = false
         afterWorld = false
         lastOrthoRotated = false
     }
@@ -510,11 +516,27 @@ class DashcamCombatPlugin : BaseEveryFrameCombatPlugin() {
      */
     fun afterOrtho(left: Double, right: Double, bottom: Double, top: Double) {
         lastOrthoRotated = false
-        if (!afterWorld || !frameActive) return
+        if (!frameActive) return
         val orthoWidth = (right - left).toFloat()
         val orthoHeight = (top - bottom).toFloat()
-        if (abs(orthoWidth - viewWidth) > 0.5f || abs(orthoHeight - viewHeight) > 0.5f) return
         val centre = Vector2f(((left + right) / 2.0).toFloat(), ((bottom + top) / 2.0).toFloat())
+        if (inWorldRender) {
+            // World-space offscreen FBO passes inside CombatEngine.render (e.g. GraphicsLib's foreground, normal,
+            // surface, and distortion buffers) build glOrtho from the widened culling viewport. Scale back from
+            // (boundsWidth, boundsHeight) to (viewWidth, viewHeight) and apply the view rotation so the offscreen
+            // buffer aligns pixel-for-pixel with the rotated screen.
+            if (viewWidth <= 0f || viewHeight <= 0f) return
+            if (abs(orthoWidth - boundsWidth) > 0.5f || abs(orthoHeight - boundsHeight) > 0.5f) return
+            if (!MathUtils.isWithinRange(centre, cameraCentre, 0.5f)) return
+            GL11.glTranslatef(centre.x, centre.y, 0f)
+            GL11.glScalef(boundsWidth / viewWidth, boundsHeight / viewHeight, 1f)
+            GL11.glRotatef(rotation.degrees, 0f, 0f, 1f)
+            GL11.glTranslatef(-cameraCentre.x, -cameraCentre.y, 0f)
+            lastOrthoRotated = true
+            return
+        }
+        if (!afterWorld) return
+        if (abs(orthoWidth - viewWidth) > 0.5f || abs(orthoHeight - viewHeight) > 0.5f) return
         val centredOnCamera = MathUtils.isWithinRange(centre, cameraCentre, 0.5f)
         if (!centredOnCamera && !MathUtils.isWithinRange(centre, vanillaCentre, 0.5f)) return
         rotateWorldInto(centre)
