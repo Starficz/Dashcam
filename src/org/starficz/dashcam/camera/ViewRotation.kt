@@ -1,6 +1,7 @@
 package org.starficz.dashcam.camera
 
 import kotlin.math.abs
+import kotlin.math.min
 import kotlin.math.sign
 import org.lazywizard.lazylib.MathUtils
 import org.magiclib.kotlin.getAngleDiff
@@ -27,6 +28,7 @@ class ViewRotation {
         private set
     private val spring = DampedSpring()
     private var deadzoneHeading = Float.NaN
+    private var lastShipHeading = Float.NaN
     /** While [easing]: the view's offset from the goal, shrinking to 0. NaN: taken from the view on the next update. */
     private var easeOffset = Float.NaN
 
@@ -34,6 +36,7 @@ class ViewRotation {
     fun startEasing() {
         easing = true
         deadzoneHeading = Float.NaN
+        lastShipHeading = Float.NaN
         easeOffset = Float.NaN
     }
 
@@ -42,20 +45,76 @@ class ViewRotation {
         if (snap && wantRotation) {
             degrees = goal
             deadzoneHeading = goal
+            lastShipHeading = goal
             spring.reset()
             easing = false
-        } else if (mode == Mode.SMOOTHED && wantRotation) {
+        } else if (mode == Mode.AIM_LOCKED && wantRotation) {
+            lastShipHeading = Float.NaN
             followSmoothed(goal, amount, shipTurning)
             easing = false
             easeOffset = Float.NaN
+        } else if (mode == Mode.SHIP_LOCKED && wantRotation) {
+            if (easing) {
+                deadzoneHeading = Float.NaN
+                lastShipHeading = Float.NaN
+                easeOut(goal, amount)
+            }
+            if (!easing) {
+                followShipLocked(goal)
+            }
         } else {
             deadzoneHeading = Float.NaN
+            lastShipHeading = Float.NaN
             if (easing) easeOut(goal, amount)
             if (!easing) {
                 degrees = goal
                 spring.reset()
             }
         }
+    }
+
+    /**
+     * Ship Locked mode: holds the view completely steady inside `(lockedDeadzone - 5°)` degrees, then smoothly ramps
+     * outward turn-follow from 0% to 100% across the outer 5° smoothing zone (no jolt at the deadzone wall, no drift
+     * when the ship stops turning, and capped at `lockedDeadzone`).
+     */
+    private fun followShipLocked(heading: Float) {
+        val dz = settings.lockedDeadzone
+        if (dz <= 0f) {
+            degrees = heading
+            deadzoneHeading = heading
+            lastShipHeading = heading
+            spring.reset()
+            return
+        }
+        if (deadzoneHeading.isNaN()) deadzoneHeading = degrees
+        val prevHeading = if (lastShipHeading.isNaN()) heading else lastShipHeading
+        val shipDelta = MathUtils.getShortestRotation(prevHeading, heading)
+        lastShipHeading = heading
+
+        val feather = min(LOCKED_DEADZONE_FEATHER, dz)
+        val inner = dz - feather
+        val outsideBefore = MathUtils.getShortestRotation(deadzoneHeading, prevHeading)
+        val outsideAfter = MathUtils.getShortestRotation(deadzoneHeading, heading)
+
+        if (feather > 0f && shipDelta != 0f && abs(outsideAfter) > inner && outsideAfter.sign == shipDelta.sign) {
+            val activeDelta = if (abs(outsideBefore) < inner || outsideBefore.sign != outsideAfter.sign) {
+                outsideAfter - outsideAfter.sign * inner
+            } else {
+                shipDelta
+            }
+            val midDist = (abs(outsideAfter) - abs(activeDelta) * 0.5f).coerceIn(inner, dz)
+            val t = ((midDist - inner) / feather).coerceIn(0f, 1f)
+            val gain = t * t * (3f - 2f * t)
+            deadzoneHeading = (deadzoneHeading + activeDelta * gain).normalizeAngle()
+        }
+
+        val remaining = MathUtils.getShortestRotation(deadzoneHeading, heading)
+        if (abs(remaining) > dz) {
+            deadzoneHeading = (heading - remaining.sign * dz).normalizeAngle()
+        }
+        degrees = deadzoneHeading
+        spring.reset()
     }
 
     /**
@@ -107,5 +166,10 @@ class ViewRotation {
         }
         degrees = (heading + spring.step(MathUtils.getShortestRotation(heading, degrees), settings.smoothTime, amount))
             .normalizeAngle()
+    }
+
+    companion object {
+        /** Outer degrees of Ship Locked's deadzone used to ramp turn-follow smoothly from 0% to 100%. */
+        private const val LOCKED_DEADZONE_FEATHER = 5f
     }
 }

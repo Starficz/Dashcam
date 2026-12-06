@@ -1,18 +1,25 @@
 fieldID,fieldName,fieldType,defaultValue,secondaryValue,fieldDescription,minValue,maxValue,tab
-dashcam_cameraHeader,Camera,Header,Camera,,,,,
-dashcam_toggleKey,Cycle Mode Key,Keycode,41,,"Cycles the camera mode in combat: [Off] -> [Smoothed] -> [Locked].",,,
-dashcam_startMode,Starting Mode,Radio,Smoothed,"Off, Smoothed, Locked","Camera mode at the start of each battle.
+dashcam_cameraHeader,General,Header,General,,,,,
+dashcam_toggleKey,Cycle Mode Key,Keycode,41,,"Cycles the camera mode in combat: [World Locked] -> [Aim Locked] -> [Ship Locked].",,,
+dashcam_startMode,Starting Mode,Radio,Aim Locked,"World Locked, Aim Locked, Ship Locked","Camera mode at the start of each battle.
 
-[Off] - Vanilla camera.
-[Smoothed] - The view rotates to follow your ship's heading, with a delay.
-[Locked] - The view rotates exactly with your ship. Your ship always points up.",,,
-dashcam_smoothTime,Smoothing Time,Double,0.6,,"Seconds the view takes to catch up to your ship's heading. Used by [Smoothed] mode and when switching modes or ships. 0 = instant.",0,3,
-dashcam_deadzone,Deadzone,Double,3,,"[Smoothed] mode: heading changes smaller than this many degrees do not rotate the view.",0,30,
+[World Locked] - Vanilla camera (no rotation).
+[Aim Locked] - Smoothly rotates with your ship while your cursor and look-ahead stay anchored to your target in world space.
+[Ship Locked] - Hull-mounted dashcam locked straight ahead with normal screen-space mouse steering.",,,
 dashcam_rotateBackground,Rotate Background,Boolean,true,,"[On] - The background, stars and dust rotate with the view.
 [Off] - The background stays upright and only scrolls with camera movement.",,,
-dashcam_lockCursorToWorld,World Target Cursor,Boolean,true,,"Replaces the OS mouse cursor during active combat with a world-aligned target reticle so turning never drags your aim. Automatically restores the normal OS cursor whenever paused or a menu is open.",,,
-dashcam_lookAhead,Look-Ahead,Double,0.5,,"How far the camera leans towards your mouse, as a share of the mouse's distance from the screen centre. Vanilla leans 2 (200%), which swings the view a lot. Applies while the camera is on; Off mode keeps vanilla's.",0,2,
-dashcam_lookAheadSmoothing,Look-Ahead Smoothing,Double,0.05,,"Seconds the look-ahead takes to follow your mouse. 0 = instant.",0,1,
+,,,,,,,,
+dashcam_smoothedHeader,Aim Locked Mode,Header,Aim Locked Mode,,,,,
+dashcam_smoothTime,Rotation Smoothing,Double,0.6,,"Seconds the view takes to catch up to your ship's heading in [Aim Locked] mode (also used when switching modes or ships). 0 = instant.",0,3,
+dashcam_deadzone,Heading Deadzone,Double,3,,"Heading changes smaller than this many degrees do not rotate the view in [Aim Locked] mode.",0,30,
+dashcam_lockCursorToWorld,World Target Cursor,Boolean,true,,"In [Aim Locked] mode, replaces the OS mouse cursor during active combat with a world-aligned target reticle so turning never drags your aim. Automatically restores the normal OS cursor whenever paused or a menu is open.",,,
+dashcam_lookAhead,Look-Ahead,Double,2,,"How far the camera leans towards your aim point in [Aim Locked] mode, as a share of its distance from the screen centre. 2 matches vanilla; lower values keep your ship closer to centre.",0,4,
+dashcam_lookAheadSmoothing,Look-Ahead Smoothing,Double,0.4,,"Seconds the look-ahead takes to follow your aim in [Aim Locked] mode. 0 = instant.",0,2,
+,,,,,,,,
+dashcam_lockedHeader,Ship Locked Mode,Header,Ship Locked Mode,,,,,
+dashcam_lockedDeadzone,Heading Deadzone,Double,15,,"Heading changes within this many degrees do not rigidly turn the view in [Ship Locked] mode (the outer 5 degrees smoothly ramp rotation in so there is no hard jolt). 0 = rigidly locked.",0,45,
+dashcam_lockedLookAhead,Look-Ahead,Double,1,,"How far the camera leans towards your mouse in [Ship Locked] mode (in screen axes, so your ship stays anchored on screen while turning). 2 matches vanilla; 0 keeps your ship dead centre.",0,4,
+dashcam_lockedLookAheadSmoothing,Look-Ahead Smoothing,Double,0.25,,"Seconds the look-ahead takes to follow your mouse in [Ship Locked] mode. 0 = instant.",0,2,
 ,,,,,,,,
 dashcam_teleportHeader,Teleports,Header,Teleports,,,,,
 dashcam_cutRotation,Cut Rotation,Boolean,true,,"When a teleport turns your ship by 90 degrees or more, the view snaps to the new heading. Off: the view turns there with the normal smoothing.",,,

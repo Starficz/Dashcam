@@ -36,6 +36,6 @@ object TeleporterCameraPatch {
     )
     fun redirectTeleportOffset(context: MethodCallContext) {
         val camera = DashcamCombatPlugin.current()
-        if (camera == null || camera.mode == DashcamSettings.Mode.OFF) context.call()
+        if (camera == null || camera.mode == DashcamSettings.Mode.WORLD_LOCKED) context.call()
     }
 }

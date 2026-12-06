@@ -10,12 +10,29 @@ import lunalib.lunaSettings.LunaSettingsListener
 object DashcamSettings : LunaSettingsListener {
     const val MOD_ID = "dashcam"
 
-    /** Off: normal camera. Smoothed: damped follow of the ship's heading. Locked: heading fixed exactly up. */
-    enum class Mode(val label: String) { OFF("Off"), SMOOTHED("Smoothed"), LOCKED("Locked") }
+    /** World Locked: vanilla camera. Aim Locked: smooth heading follow + world-anchored aim. Ship Locked: rigid hull-mounted dashcam. */
+    enum class Mode(val label: String) {
+        WORLD_LOCKED("World Locked"),
+        AIM_LOCKED("Aim Locked"),
+        SHIP_LOCKED("Ship Locked");
+
+        companion object {
+            fun fromLabel(label: String): Mode? {
+                val normalized = label.replace('-', ' ')
+                return values().firstOrNull { it.label.equals(normalized, true) }
+                    ?: when {
+                        normalized.equals("Off", true) || normalized.equals("Vanilla", true) -> WORLD_LOCKED
+                        normalized.equals("Smoothed", true) -> AIM_LOCKED
+                        normalized.equals("Locked", true) -> SHIP_LOCKED
+                        else -> null
+                    }
+            }
+        }
+    }
 
     var toggleKey = 41 // grave / backtick
         private set
-    var startMode = Mode.SMOOTHED
+    var startMode = Mode.AIM_LOCKED
         private set
     var smoothTime = 0.6f
         private set
@@ -25,11 +42,20 @@ object DashcamSettings : LunaSettingsListener {
         private set
     var lockCursorToWorld = true
         private set
-    /** The camera leans this share of the cursor's offset from the screen centre towards it (vanilla: 2). */
-    var lookAhead = 0.5f
+    /** Smoothed mode: how far the camera leans towards the aim point (vanilla: 2). */
+    var lookAhead = 2f
         private set
-    /** Seconds the look-ahead takes to follow the mouse. */
-    var lookAheadSmoothing = 0.05f
+    /** Smoothed mode: seconds the look-ahead takes to follow the aim point. */
+    var lookAheadSmoothing = 0.4f
+        private set
+    /** Ship Locked mode: heading changes smaller than this many degrees do not rotate the view. */
+    var lockedDeadzone = 15f
+        private set
+    /** Ship Locked mode: how far the camera leans towards the OS cursor in screen axes. */
+    var lockedLookAhead = 1f
+        private set
+    /** Locked mode: seconds the look-ahead takes to follow the OS cursor. */
+    var lockedLookAheadSmoothing = 0.25f
         private set
     /** On a teleport cut, the view's rotation snaps to the new heading (else it turns there on the normal follow). */
     var cutRotation = true
@@ -50,13 +76,16 @@ object DashcamSettings : LunaSettingsListener {
 
     private fun load() {
         toggleKey = int("toggleKey") ?: toggleKey
-        startMode = string("startMode")?.let { label -> Mode.values().firstOrNull { it.label.equals(label, true) } } ?: startMode
+        startMode = string("startMode")?.let { Mode.fromLabel(it) } ?: startMode
         smoothTime = float("smoothTime") ?: smoothTime
         deadzone = float("deadzone") ?: deadzone
         rotateBackground = bool("rotateBackground") ?: rotateBackground
         lockCursorToWorld = bool("lockCursorToWorld") ?: lockCursorToWorld
         lookAhead = float("lookAhead") ?: lookAhead
         lookAheadSmoothing = float("lookAheadSmoothing") ?: lookAheadSmoothing
+        lockedDeadzone = float("lockedDeadzone") ?: lockedDeadzone
+        lockedLookAhead = float("lockedLookAhead") ?: lockedLookAhead
+        lockedLookAheadSmoothing = float("lockedLookAheadSmoothing") ?: lockedLookAheadSmoothing
         cutRotation = bool("cutRotation") ?: cutRotation
         cutPosition = bool("cutPosition") ?: cutPosition
         cutFreeze = float("cutFreeze") ?: cutFreeze

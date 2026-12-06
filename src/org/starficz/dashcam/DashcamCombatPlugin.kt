@@ -174,7 +174,7 @@ class DashcamCombatPlugin : BaseEveryFrameCombatPlugin() {
         virtualCursor.render()
     }
 
-    /** Cycles off -> smoothed -> locked -> off. */
+    /** Cycles World-Locked (vanilla) -> Aim-Locked -> Ship-Locked -> World-Locked. */
     fun cycleMode() {
         mode = Mode.values()[(mode.ordinal + 1) % Mode.values().size]
         rotation.startEasing()
@@ -216,12 +216,14 @@ class DashcamCombatPlugin : BaseEveryFrameCombatPlugin() {
             systemAim = null
             if (ship != null && virtualCursor.active) {
                 virtualCursor.recenterAhead(ship, viewHeight)
+                lookAheadControl.release()
+                leanNowWorld = null
             }
         }
         trackSystemAim(ship)
-        val wantRotation = mode != Mode.OFF && shipValid
-        // Jumps are only ours to show while the camera is on; with it off, vanilla's camera handles them as usual.
-        val jumpShip = if (shipValid && mode != Mode.OFF) ship else null
+        val wantRotation = mode != Mode.WORLD_LOCKED && shipValid
+        // Jumps are only ours to show while the camera is on; in World-Locked (vanilla), vanilla handles them as usual.
+        val jumpShip = if (shipValid && mode != Mode.WORLD_LOCKED) ship else null
         val goal = if (wantRotation) 90f - ship!!.facing else 0f
 
         glide.update(jumpShip, amount, now)
@@ -235,8 +237,21 @@ class DashcamCombatPlugin : BaseEveryFrameCombatPlugin() {
         updateLeanOverride(jumpShip)
 
         ownsLookAhead = jumpShip != null && followsPlayerShip()
-        val lookAheadGain = if (ownsLookAhead) settings.lookAhead else 0f
+        val shipLocked = mode == Mode.SHIP_LOCKED
+        val lookAheadGain = when {
+            !ownsLookAhead -> 0f
+            shipLocked -> settings.lockedLookAhead
+            else -> settings.lookAhead
+        }
+        val lookAheadSmoothTime = if (shipLocked) settings.lockedLookAheadSmoothing else settings.lookAheadSmoothing
         if (!virtualCursor.active) updateCameraCentre()
+        val viewOffset = engine.combatUI?.viewMouseOffset
+        val currentLeanForCursor = when {
+            leanOverride != null -> leanOverride!!
+            leanNowWorld != null -> leanNowWorld!!
+            viewOffset != null -> Vector2f(viewOffset.x, viewOffset.y).rotate(-rotation.degrees)
+            else -> Vector2f()
+        }
         virtualCursor.update(
             mode = mode,
             ship = ship,
@@ -244,6 +259,7 @@ class DashcamCombatPlugin : BaseEveryFrameCombatPlugin() {
             viewWidth = viewWidth,
             viewHeight = viewHeight,
             lookAheadGain = lookAheadGain,
+            currentLeanWorld = currentLeanForCursor,
             freezeInput = glide.frozen,
             screenToWorld = ::screenToWorld
         )
@@ -253,12 +269,18 @@ class DashcamCombatPlugin : BaseEveryFrameCombatPlugin() {
             jumpCursorWorld = null
         }
 
-        val viewOffset = engine.combatUI?.viewMouseOffset
         val driveLean = ownsLookAhead && viewOffset != null && !glide.jumped && leanOverride == null
         if (driveLean) {
             val lookAheadAmount = if (glide.frozen) 0f else amount
-            val goalWorld = when {
-                glide.frozen || engine.isPaused -> Vector2f(lookAheadControl.targetWorld)
+            val goal = when {
+                glide.frozen || engine.isPaused -> {
+                    if (shipLocked) Vector2f(lookAheadControl.targetWorld).rotate(rotation.degrees)
+                    else Vector2f(lookAheadControl.targetWorld)
+                }
+                shipLocked -> {
+                    val cursorOffset = cursorOffsetInWorld()
+                    Vector2f(cursorOffset.x * lookAheadGain, cursorOffset.y * lookAheadGain)
+                }
                 virtualCursor.active -> {
                     val share = lookAheadGain / (1f + lookAheadGain)
                     Vector2f(virtualCursor.aimOffset.x * share, virtualCursor.aimOffset.y * share)
@@ -268,7 +290,7 @@ class DashcamCombatPlugin : BaseEveryFrameCombatPlugin() {
                     Vector2f(cursorOffset.x * lookAheadGain, cursorOffset.y * lookAheadGain).rotate(-rotation.degrees)
                 }
             }
-            lookAheadControl.update(viewOffset!!, goalWorld, rotation.degrees, lookAheadAmount)
+            lookAheadControl.update(viewOffset!!, goal, rotation.degrees, lookAheadSmoothTime, lookAheadAmount, inScreenSpace = shipLocked)
             leanNowWorld = Vector2f(lookAheadControl.currentWorld)
         } else {
             lookAheadControl.release()
@@ -342,7 +364,11 @@ class DashcamCombatPlugin : BaseEveryFrameCombatPlugin() {
      * R(angle)(point - ship).
      */
     private fun settledLean(point: Vector2f, shipLocation: Vector2f, angle: Float): Vector2f {
-        val gain = if (ownsLookAhead) settings.lookAhead else VanillaAimLean.SCALE
+        val gain = when {
+            !ownsLookAhead -> VanillaAimLean.SCALE
+            mode == Mode.SHIP_LOCKED -> settings.lockedLookAhead
+            else -> settings.lookAhead
+        }
         return (point - shipLocation).rotate(angle).scale(gain / (1f + gain)) as Vector2f
     }
 

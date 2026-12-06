@@ -90,8 +90,8 @@ class VirtualCursor(private val engine: CombatEngineAPI) {
 
     /**
      * Advances the virtual cursor for the current frame. Call after [ViewRotation] and [TeleportGlide] have updated,
-     * before [LookAhead] and `updateCameraCentre()`. When [freezeInput] is true (during a teleport cut freeze-frame),
-     * raw mouse deltas are drained and ignored so mid-cut hand movement cannot jerk the reticle or break a pin.
+     * before [LookAhead] and `updateCameraCentre()`. Raw mouse deltas move [aimOffset] 1:1 with screen pixels so the
+     * reticle lands directly on the world target you point at and never drifts past it while the camera pans.
      */
     fun update(
         mode: Mode,
@@ -100,6 +100,7 @@ class VirtualCursor(private val engine: CombatEngineAPI) {
         viewWidth: Float,
         viewHeight: Float,
         lookAheadGain: Float,
+        currentLeanWorld: Vector2f,
         freezeInput: Boolean,
         screenToWorld: (Float, Float) -> Vector2f,
     ) {
@@ -127,10 +128,9 @@ class VirtualCursor(private val engine: CombatEngineAPI) {
             pinnedWorld = null
             val displayWidth = Display.getWidth().coerceAtLeast(1)
             val displayHeight = Display.getHeight().coerceAtLeast(1)
-            val sensitivity = 1f + lookAheadGain
             val deltaScreen = Vector2f(
-                dx * (viewWidth / displayWidth) * sensitivity,
-                dy * (viewHeight / displayHeight) * sensitivity
+                dx * (viewWidth / displayWidth),
+                dy * (viewHeight / displayHeight)
             )
             deltaScreen.rotate(-rotationDegrees)
             aimOffset.set(aimOffset.x + deltaScreen.x, aimOffset.y + deltaScreen.y)
@@ -141,7 +141,7 @@ class VirtualCursor(private val engine: CombatEngineAPI) {
             worldTarget.set(pinned)
             aimOffset.set(pinned - playerShip.location)
         } else {
-            clampAimOffset(rotationDegrees, viewWidth, viewHeight, lookAheadGain)
+            clampAimOffset(rotationDegrees, viewWidth, viewHeight, lookAheadGain, currentLeanWorld)
             worldTarget.set(playerShip.location + aimOffset)
         }
     }
@@ -269,23 +269,44 @@ class VirtualCursor(private val engine: CombatEngineAPI) {
     }
 
     /**
-     * Clamps [aimOffset] radially so its settled screen position stays inside the viewport rectangle.
-     * Uniform scaling preserves the exact world bearing from the ship even when a 16:9 screen rotates 90 degrees.
+     * Clamps [aimOffset] radially so the reticle stays inside both the current viewport and its settled max reach
+     * `(1 + lookAheadGain) * halfScreen` (matching vanilla's maximum look-ahead pan).
      */
-    private fun clampAimOffset(rotationDegrees: Float, viewWidth: Float, viewHeight: Float, lookAheadGain: Float) {
-        val invGain = 1f / (1f + lookAheadGain)
-        val settledScreen = Vector2f(aimOffset.x * invGain, aimOffset.y * invGain).rotate(rotationDegrees)
+    private fun clampAimOffset(
+        rotationDegrees: Float,
+        viewWidth: Float,
+        viewHeight: Float,
+        lookAheadGain: Float,
+        currentLeanWorld: Vector2f,
+    ) {
         val maxX = (viewWidth / 2f) * SCREEN_MARGIN_FRACTION
         val maxY = (viewHeight / 2f) * SCREEN_MARGIN_FRACTION
         if (maxX <= 1f || maxY <= 1f) return
-        val excess = max(abs(settledScreen.x) / maxX, abs(settledScreen.y) / maxY)
-        if (excess > 1f) {
-            aimOffset.scale(1f / excess)
+
+        // 1. Keep reticle inside the currently visible screen rectangle.
+        val screenOffset = Vector2f(
+            aimOffset.x - currentLeanWorld.x,
+            aimOffset.y - currentLeanWorld.y
+        ).rotate(rotationDegrees)
+        val currentExcess = max(abs(screenOffset.x) / maxX, abs(screenOffset.y) / maxY)
+        if (currentExcess > 1f) {
+            screenOffset.scale(1f / currentExcess)
+            screenOffset.rotate(-rotationDegrees)
+            aimOffset.set(currentLeanWorld.x + screenOffset.x, currentLeanWorld.y + screenOffset.y)
+        }
+
+        // 2. Cap total reach at the settled screen edge (vanilla max reach: (1 + k) * halfScreen).
+        val invGain = 1f / (1f + lookAheadGain)
+        val settledScreen = Vector2f(aimOffset.x * invGain, aimOffset.y * invGain).rotate(rotationDegrees)
+        val settledExcess = max(abs(settledScreen.x) / maxX, abs(settledScreen.y) / maxY)
+        if (settledExcess > 1f) {
+            aimOffset.scale(1f / settledExcess)
         }
     }
 
     private fun shouldBeActive(mode: Mode, ship: ShipAPI?): Boolean {
-        if (!DashcamSettings.lockCursorToWorld || mode == Mode.OFF) return false
+        // Only active in Aim-Locked mode; Ship-Locked uses the normal screen-space OS cursor with no world correction.
+        if (!DashcamSettings.lockCursorToWorld || mode != Mode.AIM_LOCKED) return false
         if (Global.getCurrentState() != GameState.COMBAT || engine !== Global.getCombatEngine()) return false
         if (ship == null || !ship.isAlive || ship.isHulk || ship.isShuttlePod || !engine.isEntityInPlay(ship)) return false
         if (engine.isPaused || engine.isUIShowingDialog) return false
@@ -368,7 +389,7 @@ class VirtualCursor(private val engine: CombatEngineAPI) {
     }
 
     companion object {
-        private const val SCREEN_MARGIN_FRACTION = 0.96f
+        private const val SCREEN_MARGIN_FRACTION = 0.98f
         private const val DEFAULT_FORWARD_FRACTION = 0.22f
         private const val DEAD_CENTRE_RADIUS_SQ = 400f
         private const val RING_RADIUS = 9f
